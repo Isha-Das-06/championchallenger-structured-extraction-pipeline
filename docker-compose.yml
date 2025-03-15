@@ -1,0 +1,29 @@
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - MLFLOW_TRACKING_URI=sqlite:////app/data/mlflow.db
+    volumes:
+      - appdata:/app/data
+
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v2.14.1
+    command: mlflow ui --backend-store-uri sqlite:////data/mlflow.db --host 0.0.0.0 --port 5000
+    ports:
+      - "5000:5000"
+    volumes:
+      - appdata:/data
+
+  monitor:
+    build: .
+    command: python -m flows.monitor_flow --interval 60
+    depends_on:
+      - api
+    volumes:
+      - appdata:/app/data
+
+volumes:
+  appdata:

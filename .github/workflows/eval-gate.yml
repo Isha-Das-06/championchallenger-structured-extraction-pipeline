@@ -1,0 +1,34 @@
+name: eval-gate
+
+# CI/CD for models: every PR re-runs the golden-set evals and the
+# champion-vs-challenger gate. A challenger that does not beat the champion
+# fails the build, so a worse model can never be promoted/merged.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  eval-gate:
+    runs-on: ubuntu-latest
+    env:
+      DISABLE_LLM_JUDGE: "1"   # deterministic CI; set ANTHROPIC_API_KEY secret to enable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Seed golden set (deterministic)
+        run: python -m scripts.seed --data-only
+      - name: Run eval gate (challenger must beat champion)
+        run: python -m evals.gate
+      - name: Upload MLflow tracking DB
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mlflow-db
+          path: mlflow.db

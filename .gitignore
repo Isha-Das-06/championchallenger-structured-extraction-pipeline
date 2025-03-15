@@ -1,0 +1,16 @@
+﻿.env
+*.env
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+myenv/
+.claude/
+data/
+models/
+mlflow.db
+mlruns/
+*.pkl
+*.joblib
+node_modules/
+.DS_Store

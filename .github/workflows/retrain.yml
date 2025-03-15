@@ -1,0 +1,40 @@
+name: retrain
+
+# Target of the drift-monitor's automatic retrain trigger
+# (monitoring/retrain_trigger.py dispatches this workflow when input drift
+# crosses the threshold). Rebuilds the golden set including accumulated human
+# corrections, re-runs evals, and re-checks the gate.
+
+on:
+  workflow_dispatch:
+    inputs:
+      trigger_id:
+        description: "Retrain trigger id (from data/triggers/)"
+        required: false
+
+jobs:
+  retrain:
+    runs-on: ubuntu-latest
+    env:
+      DISABLE_LLM_JUDGE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Rebuild eval data (golden + edge cases + corrections)
+        run: python -m scripts.seed --data-only
+      - name: Re-run evals
+        run: python -m evals.run_eval --role both
+      - name: Gate check
+        run: python -m evals.gate || echo "challenger not yet better — keep iterating"
+      - name: Upload eval artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: retrain-${{ github.event.inputs.trigger_id || 'manual' }}
+          path: |
+            mlflow.db
+            data/app.db
